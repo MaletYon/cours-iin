@@ -69,6 +69,8 @@
   }
 
   async function demarrer(u) {
+    // Classe parallèle : le profil du compte porte sa propre période (année, semestre), qui remplace celle du fichier.
+    if (u.periode && u.periode.annee) I.periode = u.periode;
     await desceller(u);
     window.NS_UTILISATEUR = u;
     window.NS_DECONNEXION = function () {
@@ -119,7 +121,8 @@
         // le compte de démonstration a un profil en clair (rien de personnel) ; les autres sont chiffrés
         var profil = compte.d && !compte.p.ct ? compte.p : await K.dechiffrer(k.aes, compte.p);
         var u = { id: id, v: compte.v, matricule: profil.matricule, nom: profil.nom, prenom: profil.prenom,
-                  aes: k.aesBrut, mac: k.macBrut, ouvert: new Date().toISOString(), demo: !!compte.d };
+                  aes: k.aesBrut, mac: k.macBrut, ouvert: new Date().toISOString(), demo: !!compte.d,
+                  periode: profil.periode || null, classe: profil.classe || "" };
         if (D.scelle) u.cc = (await K.dechiffrer(k.aes, compte.k)).k;
         try { sessionStorage.setItem(CLE_SESSION, JSON.stringify(u)); localStorage.removeItem(CLE_ECHECS); } catch (e) {}
         demarrer(u);
