@@ -627,7 +627,7 @@
     var qr = window.qrcode ? (function () { var q = window.qrcode(0, "M"); q.addData(qrTxt, "Byte"); q.make(); return q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); })() : "";
     var dt = function (t) { return new Date(t).toLocaleDateString("fr-FR"); };
     var h = '<style id="style-rel">' + STYLE_REL + "</style>" +
-      '<div class="rel-outils"><button class="btn" id="rel-pdf" type="button">Télécharger en PDF</button><a class="btn second" href="#/progression">Ma progression</a></div>' +
+      '<div class="rel-outils"><button class="btn" id="rel-pdf" type="button">' + (DEMO ? "Télécharger en PDF" : "Télécharger le PDF et le fichier des fiches et examens") + '</button><a class="btn second" href="#/progression">Ma progression</a></div>' +
       '<div class="rel"><div class="rel-haut">' + (C.logo_pied ? '<img src="img/' + esc(C.logo_pied) + '" alt="">' : "") +
       "<div><p>" + esc((C.pied || "").split(" · ").slice(2, 4).join(" · ")) + "</p><h1>RELEVÉ DE NOTES SEMESTRIEL" + (Sm.provisoire ? " (PROVISOIRE)" : "") + "</h1><h2>" + esc(C.titre) + " · UE " + esc(C.code) + " · " + esc(per) + "</h2></div>" +
       '<img class="rel-my" src="img/logo-maletyon.png" alt=""></div>' +
@@ -653,7 +653,16 @@
       "Le QR code reprend le matricule, la période, la note du semestre et une empreinte du relevé (" + emp + ").</div></div></div>";
     cadre("resultats", h);
     document.body.classList.add("mode-rel");
-    $("rel-pdf").onclick = function () { window.print(); };
+    $("rel-pdf").onclick = async function () {
+      var fin = S.sessions.filter(function (s) { return s.statut !== "en_cours" && s.type !== "lab"; }), bouton = this;
+      if (!DEMO && fin.length) {
+        bouton.disabled = true;
+        try { await exporter(fin, "_fiches_examens"); }
+        catch (e) { alert("Le fichier pour l'enseignant n'a pas pu être créé : " + e.message); }
+        bouton.disabled = false;
+      }
+      window.print();
+    };
   }
 
   // Attestations : une par partie, remise à la clôture de la partie (fin des essais), niveaux alignés sur les badges
@@ -1008,7 +1017,7 @@
   function vueRemisesApres() { setTimeout(vueRemises, 1500); }
   function message(id, t, c) { var e = $(id); if (e) { e.className = "message " + (c || ""); e.textContent = t; } }
 
-  async function exporter(sessions) {
+  async function exporter(sessions, suffixe) {
     if (DEMO) throw new Error("le compte de démonstration ne remet aucun fichier");
     if (!I || !I.cle_publique) throw new Error(FC ? "clé du formateur absente de cette version : il doit générer les identifiants de la classe depuis son poste" : "clé de l'enseignant absente de cette version");
     var cree = maintenant();
@@ -1027,7 +1036,7 @@
     f.sig = await K.signer(CLES.mac, K.texteASigner(f));
     var d = new Date(), deux = function (x) { return ("0" + x).slice(-2); };
     var horodatage = d.getFullYear() + deux(d.getMonth() + 1) + deux(d.getDate()) + "_" + deux(d.getHours()) + deux(d.getMinutes());
-    var nom = "NDAP_SUKULU_" + C.code + "_" + U.matricule.replace(/\W+/g, "") + "_" + horodatage + ".json";
+    var nom = "NDAP_SUKULU_" + C.code + "_" + U.matricule.replace(/\W+/g, "") + (suffixe || "") + "_" + horodatage + ".json";
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], { type: "application/json" }));
     a.download = nom; document.body.appendChild(a); a.click(); a.remove();
